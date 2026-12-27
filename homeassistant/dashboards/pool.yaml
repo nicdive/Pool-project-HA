@@ -1,0 +1,64 @@
+# Dashboard Lovelace (YAML) — coller dans un dashboard brut
+# ou recréer les cartes en UI.
+title: Piscine
+views:
+  - title: Piscine
+    path: piscine
+    icon: mdi:pool
+    cards:
+      - type: horizontal-stack
+        cards:
+          - type: gauge
+            entity: sensor.pool_ph
+            min: 6.8
+            max: 8.0
+            severity:
+              green: 7.2
+              yellow: 7.0
+              red: 6.8
+          - type: gauge
+            entity: sensor.pool_orp
+            min: 500
+            max: 850
+            severity:
+              green: 650
+              yellow: 600
+              red: 500
+      - type: entities
+        title: Mesures
+        entities:
+          - sensor.pool_water_temperature
+          - sensor.pool_outdoor_temperature
+          - sensor.pool_local_humidity
+          - sensor.pool_local_temperature
+          - binary_sensor.volet_ouvert
+          - binary_sensor.pac_en_marche
+          - binary_sensor.bidon_chlore_ok
+          - binary_sensor.bidon_ph_ok
+          - binary_sensor.pool_filtration_ok
+      - type: entities
+        title: Actionneurs
+        entities:
+          - switch.cascade
+          - switch.eclairage_piscine
+          - switch.pompe_chlore
+          - switch.pompe_ph
+          - switch.alim_pac
+      - type: entities
+        title: Automatismes
+        entities:
+          - input_boolean.pool_dosage_auto
+          - input_boolean.pool_pac_auto
+          - input_boolean.pool_filtration_force
+          - input_number.pool_ph_target
+          - input_number.pool_orp_target
+          - input_number.pool_pac_setpoint
+          - counter.pool_cl_doses_today
+          - counter.pool_ph_doses_today
+      - type: history-graph
+        title: Chimie 24 h
+        hours_to_show: 24
+        entities:
+          - sensor.pool_ph
+          - sensor.pool_orp
+          - sensor.pool_water_temperature

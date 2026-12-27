@@ -1,0 +1,11 @@
+{
+  "domain": "pool_modbus_relays",
+  "name": "Pool Modbus Relays",
+  "codeowners": ["@nicdive"],
+  "config_flow": true,
+  "documentation": "https://github.com/nicdive/Pool-project-HA",
+  "issue_tracker": "https://github.com/nicdive/Pool-project-HA/issues",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "0.2.0"
+}

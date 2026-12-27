@@ -1,0 +1,164 @@
+# Variante budget : Wireless-Tag WT32-ETH01 (moins de GPIO libres).
+# Préférer l'Olimex ESP32-POE-ISO si possible.
+
+substitutions:
+  device_name: pool-sensors
+  friendly: Pool sensors
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly}
+  min_version: 2024.12.0
+
+esp32:
+  board: wt32-eth01
+  framework:
+    type: esp-idf
+
+ethernet:
+  type: LAN8720
+  mdc_pin: GPIO23
+  mdio_pin: GPIO18
+  clk:
+    pin: GPIO0
+    mode: CLK_EXT_IN
+  phy_addr: 1
+  power_pin: GPIO16
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+i2c:
+  sda: GPIO32
+  scl: GPIO33
+  scan: true
+  id: bus_a
+
+ads1115:
+  - address: 0x48
+    id: ads
+
+one_wire:
+  - platform: gpio
+    pin: GPIO14
+    id: ow_bus
+
+sensor:
+  - platform: ads1115
+    ads1115_id: ads
+    multiplexer: A0_GND
+    gain: 4.096
+    name: "Pool pH voltage"
+    id: ph_voltage
+    unit_of_measurement: "V"
+    accuracy_decimals: 4
+    update_interval: 5s
+    internal: true
+
+  - platform: ads1115
+    ads1115_id: ads
+    multiplexer: A1_GND
+    gain: 4.096
+    name: "Pool ORP voltage"
+    id: orp_voltage
+    unit_of_measurement: "V"
+    accuracy_decimals: 4
+    update_interval: 5s
+    internal: true
+
+  - platform: template
+    name: "Pool pH"
+    id: pool_ph
+    unit_of_measurement: "pH"
+    accuracy_decimals: 2
+    state_class: measurement
+    update_interval: 10s
+    lambda: |-
+      const float v = id(ph_voltage).state;
+      const float v7 = 1.50;
+      const float slope = 0.18;
+      if (std::isnan(v)) return NAN;
+      return 7.0f + (v7 - v) / slope;
+    filters:
+      - sliding_window_moving_average:
+          window_size: 8
+          send_every: 2
+
+  - platform: template
+    name: "Pool ORP"
+    id: pool_orp
+    unit_of_measurement: "mV"
+    accuracy_decimals: 0
+    state_class: measurement
+    update_interval: 10s
+    lambda: |-
+      const float v = id(orp_voltage).state;
+      const float offset_mv = 0.0;
+      if (std::isnan(v)) return NAN;
+      return 2500.0f - (v * 1000.0f) - offset_mv;
+    filters:
+      - sliding_window_moving_average:
+          window_size: 8
+          send_every: 2
+
+  - platform: dallas_temp
+    one_wire_id: ow_bus
+    name: "Pool water temperature"
+    update_interval: 30s
+
+  - platform: dallas_temp
+    one_wire_id: ow_bus
+    name: "Pool outdoor temperature"
+    update_interval: 60s
+
+  - platform: sht4x
+    i2c_id: bus_a
+    address: 0x44
+    temperature:
+      name: "Pool local temperature"
+    humidity:
+      name: "Pool local humidity"
+    update_interval: 30s
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO35
+      mode: INPUT
+    name: "Bidon chlore OK"
+    filters:
+      - delayed_on_off: 2s
+
+  - platform: gpio
+    pin:
+      number: GPIO36
+      mode: INPUT
+    name: "Bidon pH OK"
+    filters:
+      - delayed_on_off: 2s
+
+  - platform: gpio
+    pin:
+      number: GPIO4
+      mode: INPUT_PULLUP
+      inverted: true
+    name: "Volet ouvert"
+    device_class: opening
+
+  - platform: gpio
+    pin:
+      number: GPIO2
+      mode: INPUT_PULLUP
+      inverted: true
+    name: "PAC en marche"
+    device_class: running
+
+  - platform: status
+    name: "Pool sensors status"

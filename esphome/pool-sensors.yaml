@@ -1,0 +1,186 @@
+# Nœud capteurs piscine — Olimex ESP32-POE-ISO + ESPHome
+# Copier secrets.yaml.example vers secrets.yaml puis :
+#   esphome run esphome/pool-sensors.yaml
+#
+# Câblage (voir docs/WIRING.md) :
+#   I2C  SDA=GPIO13 SCL=GPIO16  → ADS1115 + SHT45
+#   1-Wire GPIO14               → DS18B20 eau + extérieur
+#   GPIO32 / GPIO33             → XKC-Y25 bidons (via level-shifter)
+#   GPIO4                       → contact volet (sec)
+#   GPIO2                       → contact marche PAC (sec)
+
+substitutions:
+  device_name: pool-sensors
+  friendly: Pool sensors
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly}
+  min_version: 2024.12.0
+
+esp32:
+  board: esp32-poe-iso
+  framework:
+    type: esp-idf
+
+ethernet:
+  type: LAN8720
+  mdc_pin: GPIO23
+  mdio_pin: GPIO18
+  clk:
+    pin: GPIO17
+    mode: CLK_OUT
+  phy_addr: 0
+  power_pin: GPIO12
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+i2c:
+  sda: GPIO13
+  scl: GPIO16
+  scan: true
+  id: bus_a
+
+ads1115:
+  - address: 0x48
+    id: ads
+
+one_wire:
+  - platform: gpio
+    pin: GPIO14
+    id: ow_bus
+
+sensor:
+  # --- Chimie : tensions brutes (calibration dans les filtres) ---
+  - platform: ads1115
+    ads1115_id: ads
+    multiplexer: A0_GND
+    gain: 4.096
+    name: "Pool pH voltage"
+    id: ph_voltage
+    unit_of_measurement: "V"
+    accuracy_decimals: 4
+    update_interval: 5s
+    internal: true
+
+  - platform: ads1115
+    ads1115_id: ads
+    multiplexer: A1_GND
+    gain: 4.096
+    name: "Pool ORP voltage"
+    id: orp_voltage
+    unit_of_measurement: "V"
+    accuracy_decimals: 4
+    update_interval: 5s
+    internal: true
+
+  - platform: template
+    name: "Pool pH"
+    id: pool_ph
+    unit_of_measurement: "pH"
+    accuracy_decimals: 2
+    state_class: measurement
+    update_interval: 10s
+    lambda: |-
+      // Remplacer après calibration 2 points (pH 7 puis pH 4).
+      // pH = 7 + (V7 - V) / slope
+      const float v = id(ph_voltage).state;
+      const float v7 = 1.50;     // tension mesurée dans tampon pH 7
+      const float slope = 0.18;  // volts par unité pH (ajuster)
+      if (std::isnan(v)) return NAN;
+      return 7.0f + (v7 - v) / slope;
+    filters:
+      - sliding_window_moving_average:
+          window_size: 8
+          send_every: 2
+
+  - platform: template
+    name: "Pool ORP"
+    id: pool_orp
+    unit_of_measurement: "mV"
+    accuracy_decimals: 0
+    state_class: measurement
+    update_interval: 10s
+    lambda: |-
+      // DFRobot-like : ORP_mV ≈ 2500 - V*1000 - offset  (à calibrer)
+      const float v = id(orp_voltage).state;
+      const float offset_mv = 0.0;
+      if (std::isnan(v)) return NAN;
+      return 2500.0f - (v * 1000.0f) - offset_mv;
+    filters:
+      - sliding_window_moving_average:
+          window_size: 8
+          send_every: 2
+
+  - platform: dallas_temp
+    one_wire_id: ow_bus
+    name: "Pool water temperature"
+    id: pool_water_temp
+    # Remplacer par l'adresse lue au premier boot (logs ESPHome)
+    # address: 0x1c00000000000028
+    update_interval: 30s
+
+  - platform: dallas_temp
+    one_wire_id: ow_bus
+    name: "Pool outdoor temperature"
+    id: pool_outdoor_temp
+    update_interval: 60s
+
+  - platform: sht4x
+    i2c_id: bus_a
+    address: 0x44
+    temperature:
+      name: "Pool local temperature"
+    humidity:
+      name: "Pool local humidity"
+    update_interval: 30s
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO32
+      mode: INPUT_PULLDOWN
+    name: "Bidon chlore OK"
+    device_class: moisture
+    filters:
+      - delayed_on_off: 2s
+
+  - platform: gpio
+    pin:
+      number: GPIO33
+      mode: INPUT_PULLDOWN
+    name: "Bidon pH OK"
+    device_class: moisture
+    filters:
+      - delayed_on_off: 2s
+
+  - platform: gpio
+    pin:
+      number: GPIO4
+      mode: INPUT_PULLUP
+      inverted: true
+    name: "Volet ouvert"
+    device_class: opening
+    filters:
+      - delayed_on_off: 200ms
+
+  - platform: gpio
+    pin:
+      number: GPIO2
+      mode: INPUT_PULLUP
+      inverted: true
+    name: "PAC en marche"
+    device_class: running
+    filters:
+      - delayed_on_off: 500ms
+
+  - platform: status
+    name: "Pool sensors status"

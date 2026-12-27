@@ -1,0 +1,31 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pool Ethernet relays",
+        "description": "Enter the Modbus TCP settings of the Ethernet relay board (Waveshare-compatible: port 502, unit 1).",
+        "data": {
+          "host": "IP address",
+          "port": "Port",
+          "unit_id": "Unit ID",
+          "relay_count": "Relay count",
+          "input_count": "Digital input count"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot talk Modbus TCP to this board. Check IP, port 502 and that the module is powered."
+    },
+    "abort": {
+      "already_configured": "This relay board is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Rename relays and inputs",
+        "description": "Default mapping: Cascade, lighting, chlorine pump, pH pump, heat-pump power. Inputs: cover, PAC running, chlorine tank, pH tank."
+      }
+    }
+  }
+}
