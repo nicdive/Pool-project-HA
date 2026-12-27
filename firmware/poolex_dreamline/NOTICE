@@ -1,0 +1,6 @@
+The frame format and single-wire timings follow:
+
+- CDX-24/PoolexDreamlineController, MIT License, Copyright (c) 2023 Chris D
+- ramirez22-fr/PoolexDreamlineController, which keeps that MIT license and documents the Dreamline 95 fixes: wider pulse margin, edge queue, complemented remote frames, corrected mode bits, and settings copied from the first real control frame.
+
+This firmware is a separate bridge. It is not a copy of those ESPHome components.
