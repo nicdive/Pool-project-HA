@@ -1,0 +1,31 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Relais Ethernet piscine",
+        "description": "Indiquez les paramètres Modbus TCP de la barrette relais (compatible Waveshare : port 502, unit 1).",
+        "data": {
+          "host": "Adresse IP",
+          "port": "Port",
+          "unit_id": "Unit ID",
+          "relay_count": "Nombre de relais",
+          "input_count": "Nombre d'entrées"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de parler Modbus TCP à cette carte. Vérifiez l'IP, le port 502 et l'alimentation."
+    },
+    "abort": {
+      "already_configured": "Cette barrette relais est déjà configurée"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Renommer relais et entrées",
+        "description": "Affectation par défaut : Cascade, éclairage, pompe chlore, pompe pH, alim PAC. Entrées : volet, PAC en marche, bidon chlore, bidon pH."
+      }
+    }
+  }
+}

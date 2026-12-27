@@ -1,0 +1,274 @@
+# Package Home Assistant — logique piscine
+# 1. Copier ce fichier vers /config/packages/pool.yaml
+# 2. Dans configuration.yaml :
+#      homeassistant:
+#        packages: !include_dir_named packages
+# 3. Adapter les entity_id si HA les a suffixés.
+#
+# Interlocks dosage :
+#   - filtration en marche (helper ou entité Pentair)
+#   - bidon non vide
+#   - quotas journaliers
+#   - impulsions courtes puis pause de mesure
+
+input_boolean:
+  pool_dosage_auto:
+    name: Dosage auto piscine
+    icon: mdi:flask-outline
+  pool_filtration_force:
+    name: Forcer filtration OK
+    icon: mdi:pump
+  pool_pac_auto:
+    name: PAC auto
+    icon: mdi:heat-pump
+
+input_number:
+  pool_ph_target:
+    name: Consigne pH
+    min: 7.0
+    max: 7.8
+    step: 0.1
+    initial: 7.4
+    unit_of_measurement: pH
+  pool_orp_target:
+    name: Consigne ORP
+    min: 600
+    max: 800
+    step: 10
+    initial: 700
+    unit_of_measurement: mV
+  pool_ph_dose_seconds:
+    name: Durée impulsion pH
+    min: 5
+    max: 60
+    step: 5
+    initial: 20
+    unit_of_measurement: s
+  pool_cl_dose_seconds:
+    name: Durée impulsion chlore
+    min: 5
+    max: 90
+    step: 5
+    initial: 30
+    unit_of_measurement: s
+  pool_pac_setpoint:
+    name: Consigne PAC
+    min: 18
+    max: 30
+    step: 0.5
+    initial: 26
+    unit_of_measurement: "°C"
+
+input_datetime:
+  pool_cl_day_marker:
+    name: Marqueur jour chlore
+    has_date: true
+    has_time: false
+
+counter:
+  pool_cl_doses_today:
+    name: Injections chlore du jour
+    initial: 0
+    step: 1
+  pool_ph_doses_today:
+    name: Injections pH du jour
+    initial: 0
+    step: 1
+
+template:
+  - binary_sensor:
+      - name: Pool filtration OK
+        unique_id: pool_filtration_ok
+        state: >
+          {% if is_state('input_boolean.pool_filtration_force', 'on') %}
+            true
+          {% elif states('sensor.pompe_filtration_rpm') not in ['unknown', 'unavailable', none] %}
+            {{ states('sensor.pompe_filtration_rpm') | float(0) > 200 }}
+          {% else %}
+            false
+          {% endif %}
+
+automation:
+  - id: pool_reset_daily_counters
+    alias: Piscine — reset compteurs dosage
+    triggers:
+      - trigger: time
+        at: "00:05:00"
+    actions:
+      - action: counter.reset
+        target:
+          entity_id:
+            - counter.pool_cl_doses_today
+            - counter.pool_ph_doses_today
+
+  - id: pool_dose_chlorine
+    alias: Piscine — doser chlore (ORP)
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/10"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.pool_dosage_auto
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.pool_filtration_ok
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.bidon_chlore_ok
+        state: "on"
+      - condition: numeric_state
+        entity_id: sensor.pool_orp
+        below: input_number.pool_orp_target
+      - condition: numeric_state
+        entity_id: counter.pool_cl_doses_today
+        below: 12
+      - condition: state
+        entity_id: switch.pompe_chlore
+        state: "off"
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.pompe_chlore
+      - delay:
+          seconds: "{{ states('input_number.pool_cl_dose_seconds') | int(30) }}"
+      - action: switch.turn_off
+        target:
+          entity_id: switch.pompe_chlore
+      - action: counter.increment
+        target:
+          entity_id: counter.pool_cl_doses_today
+
+  - id: pool_dose_ph
+    alias: Piscine — doser pH (acide)
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/10"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.pool_dosage_auto
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.pool_filtration_ok
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.bidon_ph_ok
+        state: "on"
+      - condition: numeric_state
+        entity_id: sensor.pool_ph
+        above: input_number.pool_ph_target
+      - condition: numeric_state
+        entity_id: counter.pool_ph_doses_today
+        below: 10
+      - condition: state
+        entity_id: switch.pompe_ph
+        state: "off"
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.pompe_ph
+      - delay:
+          seconds: "{{ states('input_number.pool_ph_dose_seconds') | int(20) }}"
+      - action: switch.turn_off
+        target:
+          entity_id: switch.pompe_ph
+      - action: counter.increment
+        target:
+          entity_id: counter.pool_ph_doses_today
+
+  - id: pool_stop_dosing_if_unsafe
+    alias: Piscine — couper dosage si danger
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.pool_filtration_ok
+        to: "off"
+      - trigger: state
+        entity_id: binary_sensor.bidon_chlore_ok
+        to: "off"
+      - trigger: state
+        entity_id: binary_sensor.bidon_ph_ok
+        to: "off"
+      - trigger: state
+        entity_id: input_boolean.pool_dosage_auto
+        to: "off"
+    actions:
+      - action: switch.turn_off
+        target:
+          entity_id:
+            - switch.pompe_chlore
+            - switch.pompe_ph
+
+  - id: pool_pac_auto
+    alias: Piscine — PAC selon température eau
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.pool_pac_auto
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.pool_filtration_ok
+        state: "on"
+    actions:
+      - if:
+          - condition: numeric_state
+            entity_id: sensor.pool_water_temperature
+            below: input_number.pool_pac_setpoint
+        then:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.alim_pac
+        else:
+          - if:
+              - condition: template
+                value_template: >
+                  {{ states('sensor.pool_water_temperature') | float(0)
+                     > (states('input_number.pool_pac_setpoint') | float(26) + 0.4) }}
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.alim_pac
+
+  - id: pool_alert_chemistry
+    alias: Piscine — alerte chimie
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.pool_ph
+        above: 7.8
+        for: "00:20:00"
+      - trigger: numeric_state
+        entity_id: sensor.pool_ph
+        below: 7.0
+        for: "00:20:00"
+      - trigger: numeric_state
+        entity_id: sensor.pool_orp
+        below: 600
+        for: "00:30:00"
+    actions:
+      - action: persistent_notification.create
+        data:
+          title: Piscine
+          message: >
+            Chimie hors plage : pH={{ states('sensor.pool_ph') }}
+            ORP={{ states('sensor.pool_orp') }} mV
+
+  - id: pool_alert_tanks
+    alias: Piscine — alerte bidons
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.bidon_chlore_ok
+        to: "off"
+        for: "00:02:00"
+      - trigger: state
+        entity_id: binary_sensor.bidon_ph_ok
+        to: "off"
+        for: "00:02:00"
+    actions:
+      - action: persistent_notification.create
+        data:
+          title: Piscine
+          message: "Un bidon de traitement est vide ou presque."
