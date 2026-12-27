@@ -10,7 +10,7 @@ Pilotage et supervision de la piscine dans Home Assistant.
 | `custom_components/pool_modbus_relays` | Barrette relais Ethernet Modbus TCP (cible) |
 | `esphome/` | Nœud capteurs (pH, ORP, T°, humidité, volet, PAC, bidons) |
 | `homeassistant/` | Package d’automatismes + dashboard |
-| `docs/BOM.md` | Matériel à acheter |
+| `docs/BOM.md` | Kit matériel recommandé (fiable, coût contenu) |
 | `docs/WIRING.md` | Câblage |
 | `docs/INSTALL.md` | Mise en service |
 
