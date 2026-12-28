@@ -21,15 +21,23 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import (
     CONF_ACTUATOR_ID,
     CONF_ACTUATORS,
+    CONF_API_TOKEN,
+    CONF_COMMANDS_ENABLED,
     CONF_HOST,
+    CONF_KIND,
     CONF_OFF_PATH,
     CONF_ON_PATH,
     CONF_PORT,
+    CONF_SCAN_INTERVAL,
     DEFAULT_PORT,
+    DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    KIND_DREAMLINE,
+    KIND_HTTP,
     STEP_ADD,
     STEP_REMOVE,
 )
+from .dreamline_api import DreamlineApi, DreamlineApiError
 from .http_client import PoolHttpClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,6 +66,15 @@ class PoolHttpActuatorsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Choose the HTTP relay controller or the Dreamline bridge."""
+        return self.async_show_menu(
+            step_id="user",
+            menu_options=["http", "dreamline"],
+        )
+
+    async def async_step_http(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Ask for controller IP (and optional port)."""
         if user_input is not None:
             host = str(user_input[CONF_HOST]).strip()
@@ -79,20 +96,104 @@ class PoolHttpActuatorsConfigFlow(ConfigFlow, domain=DOMAIN):
 
             return self.async_create_entry(
                 title=f"Pool HTTP ({host})",
-                data={CONF_HOST: host, CONF_PORT: port},
+                data={CONF_KIND: KIND_HTTP, CONF_HOST: host, CONF_PORT: port},
                 options={CONF_ACTUATORS: []},
             )
 
         return self.async_show_form(
-            step_id="user",
+            step_id="http",
             data_schema=STEP_USER_DATA_SCHEMA,
+        )
+
+    async def async_step_dreamline(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask for the Dreamline ESP bridge."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host = str(user_input[CONF_HOST]).strip()
+            port = int(user_input.get(CONF_PORT, DEFAULT_PORT))
+            token = str(user_input.get(CONF_API_TOKEN, "")).strip()
+
+            await self.async_set_unique_id(f"dreamline:{host}:{port}")
+            self._abort_if_unique_id_configured()
+
+            api = DreamlineApi(async_get_clientsession(self.hass), host, port, token)
+            try:
+                status = await api.async_status()
+            except DreamlineApiError:
+                errors["base"] = "cannot_connect_dreamline"
+            else:
+                if status.get("model") != "dreamline":
+                    errors["base"] = "unexpected_device"
+                else:
+                    return self.async_create_entry(
+                        title=f"Dreamline ({host})",
+                        data={
+                            CONF_KIND: KIND_DREAMLINE,
+                            CONF_HOST: host,
+                            CONF_PORT: port,
+                            CONF_API_TOKEN: token,
+                        },
+                        options={
+                            CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
+                            CONF_COMMANDS_ENABLED: False,
+                        },
+                    )
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_HOST): selector.TextSelector(),
+                vol.Optional(CONF_PORT, default=DEFAULT_PORT): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=1, max=65535, mode=selector.NumberSelectorMode.BOX
+                    )
+                ),
+                vol.Optional(CONF_API_TOKEN, default=""): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="dreamline", data_schema=schema, errors=errors
         )
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        """Return the options flow to add/remove actuators."""
+        """Return the options flow for this entry type."""
+        if config_entry.data.get(CONF_KIND) == KIND_DREAMLINE:
+            return DreamlineOptionsFlow()
         return PoolHttpActuatorsOptionsFlow()
+
+
+class DreamlineOptionsFlow(OptionsFlow):
+    """Polling interval and command lock for a Dreamline bridge."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        options = self.config_entry.options
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_SCAN_INTERVAL,
+                    default=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+                ): selector.NumberSelector(
+                    selector.NumberSelectorConfig(
+                        min=5, max=120, mode=selector.NumberSelectorMode.BOX
+                    )
+                ),
+                vol.Required(
+                    CONF_COMMANDS_ENABLED,
+                    default=options.get(CONF_COMMANDS_ENABLED, False),
+                ): selector.BooleanSelector(),
+            }
+        )
+        return self.async_show_form(step_id="dreamline", data_schema=schema)
 
 
 class PoolHttpActuatorsOptionsFlow(OptionsFlow):

@@ -16,12 +16,15 @@ from .const import (
     CONF_ACTUATOR_ID,
     CONF_ACTUATORS,
     CONF_HOST,
+    CONF_KIND,
     CONF_OFF_PATH,
     CONF_ON_PATH,
     CONF_PORT,
     DEFAULT_PORT,
     DOMAIN,
+    KIND_DREAMLINE,
 )
+from .dreamline_switch import dreamline_switches
 from .helpers import slugify
 from .http_client import PoolHttpClient, PoolHttpClientError
 
@@ -34,6 +37,10 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up switches from config entry options."""
+    if entry.data.get(CONF_KIND) == KIND_DREAMLINE:
+        async_add_entities(dreamline_switches(entry.runtime_data, entry.entry_id))
+        return
+
     client = entry.runtime_data
     actuators = entry.options.get(CONF_ACTUATORS, [])
     async_add_entities(
