@@ -7,7 +7,7 @@ from typing import Any
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from .coordinator import DreamlineCoordinator
+from .dreamline_coordinator import DreamlineCoordinator
 
 
 async def command_or_raise(coordinator: DreamlineCoordinator, payload: dict[str, Any]) -> None:

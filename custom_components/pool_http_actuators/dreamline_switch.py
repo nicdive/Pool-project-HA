@@ -1,4 +1,4 @@
-"""Boolean settings."""
+"""Dreamline boolean settings."""
 
 from __future__ import annotations
 
@@ -6,40 +6,33 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DreamlineConfigEntry
-from .coordinator import DreamlineCoordinator
-from .entity import DreamlineEntity
-from .helpers import command_or_raise
+from .dreamline_coordinator import DreamlineCoordinator
+from .dreamline_entity import DreamlineEntity
+from .dreamline_helpers import command_or_raise
 
 
-async def async_setup_entry(
-    hass: HomeAssistant,
-    entry: DreamlineConfigEntry,
-    async_add_entities: AddEntitiesCallback,
-) -> None:
-    coordinator = entry.runtime_data
-    async_add_entities(
-        [
-            DreamlineSwitch(coordinator, entry.entry_id, "power", "on", None),
-            DreamlineSwitch(
-                coordinator,
-                entry.entry_id,
-                "auto_restart",
-                "auto_restart",
-                EntityCategory.CONFIG,
-            ),
-            DreamlineSwitch(
-                coordinator,
-                entry.entry_id,
-                "special_ctrl",
-                "special_ctrl",
-                EntityCategory.CONFIG,
-            ),
-        ]
-    )
+def dreamline_switches(
+    coordinator: DreamlineCoordinator, entry_id: str
+) -> list[DreamlineSwitch]:
+    """Build the Dreamline switches for one bridge."""
+    return [
+        DreamlineSwitch(coordinator, entry_id, "power", "on", None),
+        DreamlineSwitch(
+            coordinator,
+            entry_id,
+            "auto_restart",
+            "auto_restart",
+            EntityCategory.CONFIG,
+        ),
+        DreamlineSwitch(
+            coordinator,
+            entry_id,
+            "special_ctrl",
+            "special_ctrl",
+            EntityCategory.CONFIG,
+        ),
+    ]
 
 
 class DreamlineSwitch(DreamlineEntity, SwitchEntity):

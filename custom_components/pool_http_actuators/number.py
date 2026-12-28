@@ -9,10 +9,11 @@ from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DreamlineConfigEntry
-from .coordinator import DreamlineCoordinator
-from .entity import DreamlineEntity
-from .helpers import command_or_raise
+from . import PoolConfigEntry
+from .const import CONF_KIND, KIND_DREAMLINE
+from .dreamline_coordinator import DreamlineCoordinator
+from .dreamline_entity import DreamlineEntity
+from .dreamline_helpers import command_or_raise
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -105,9 +106,11 @@ NUMBERS: tuple[DreamlineNumberDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: DreamlineConfigEntry,
+    entry: PoolConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
+    if entry.data.get(CONF_KIND) != KIND_DREAMLINE:
+        return
     coordinator = entry.runtime_data
     async_add_entities(
         DreamlineNumber(coordinator, entry.entry_id, description) for description in NUMBERS

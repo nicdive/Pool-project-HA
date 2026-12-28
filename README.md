@@ -4,7 +4,7 @@ Récupération de données et actionneurs piscine vers Home Assistant.
 
 ## Poolex Dreamline 150
 
-Intégration **`poolex_dreamline`** pour une Dreamline à télécommande filaire 3 fils (bus mono-fil). Home Assistant ne parle pas ce bus tout seul : un ESP32 ou un ESP8266, flashé avec `firmware/poolex_dreamline`, lit les trames et expose une API locale. L’intégration interroge ce pont.
+La Dreamline à télécommande filaire 3 fils est une option de l’intégration HACS **Pool HTTP Actuators**. Home Assistant ne parle pas ce bus tout seul : un ESP32 ou un ESP8266, flashé avec `firmware/poolex_dreamline`, lit les trames et expose une API locale. L’intégration interroge ce pont.
 
 Le protocole vient des projets [CDX-24/PoolexDreamlineController](https://github.com/CDX-24/PoolexDreamlineController) (Dreamline 125) et [ramirez22-fr/PoolexDreamlineController](https://github.com/ramirez22-fr/PoolexDreamlineController) (Dreamline 95). La Dreamline 150 n’a pas encore été mesurée ici. Le premier essai doit rester en lecture seule.
 
@@ -61,14 +61,13 @@ Si `WIFI_SSID` dans `include/config.h` est vide, le pont ouvre le réseau `Dream
 
 ### Installation Home Assistant
 
-HACS ne gère qu’une intégration par dépôt. Ce dépôt publie déjà **Pool HTTP Actuators**. Pour Dreamline :
-
-1. Copier `custom_components/poolex_dreamline` dans `/config/custom_components/`
+1. HACS → **Integrations** → installer ou mettre à jour **Pool HTTP Actuators**
 2. Redémarrer Home Assistant
-3. **Paramètres → Appareils et services → Ajouter une intégration → Poolex Dreamline**
-4. Saisir l’IP du pont
+3. **Paramètres → Appareils et services → Ajouter une intégration → Pool HTTP Actuators**
+4. Choisir **Poolex Dreamline**
+5. Saisir l’IP du pont
 
-La copie manuelle est le mode d’installation de cette intégration tant qu’elle partage le dépôt avec Pool HTTP Actuators.
+Les actionneurs HTTP déjà configurés restent en place. Une nouvelle entrée du même module sert à la pompe.
 
 ## Phase 1 — Actionneurs HTTP (Arduino)
 
@@ -92,7 +91,7 @@ Repo GitHub : **`nicdive/Pool-project-HA`**
 2. Repository : `nicdive/Pool-project-HA` — Category : **Integration**
 3. Installer **Pool HTTP Actuators**, puis redémarrer Home Assistant
 4. **Paramètres → Appareils et services → Ajouter une intégration**  
-   → **Pool HTTP Actuators**
+   → **Pool HTTP Actuators** → **Contrôleur relais HTTP**
 5. Saisir l’IP du module (ex. `192.168.24.142` ou celle vue dans eedomus)
 6. Ouvrir l’intégration → **Configurer** → **Ajouter un actionneur** :
    - **Nom** : `Cascade Piscine`
@@ -103,7 +102,7 @@ Installation manuelle possible : copier `custom_components/pool_http_actuators` 
 
 ### Versioning
 
-- `manifest.json` → `"version": "0.1.2"`
+- `manifest.json` → `"version": "0.2.0"`
 - Release GitHub tag → même numéro (obligatoire pour que HACS affiche une vraie version, pas un hash de commit)
 
 Affichage : nom d’entité = nom saisi (`Cascade`, …), sans préfixe IP.  
@@ -124,6 +123,9 @@ custom_components/pool_http_actuators/
   const.py
   http_client.py
   switch.py
+  climate.py
+  sensor.py
+  dreamline_*.py
   manifest.json
   strings.json
   translations/

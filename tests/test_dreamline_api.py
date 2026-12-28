@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 ROOT = Path(__file__).resolve().parents[1]
-PKG = "poolex_dreamline"
+PKG = "pool_http_actuators"
 PKG_DIR = ROOT / "custom_components" / PKG
 
 
@@ -28,7 +28,7 @@ _pkg = types.ModuleType(PKG)
 _pkg.__path__ = [str(PKG_DIR)]
 sys.modules[PKG] = _pkg
 _load_module(f"{PKG}.const", PKG_DIR / "const.py")
-_api = _load_module(f"{PKG}.api", PKG_DIR / "api.py")
+_api = _load_module(f"{PKG}.dreamline_api", PKG_DIR / "dreamline_api.py")
 DreamlineApi = _api.DreamlineApi
 DreamlineApiError = _api.DreamlineApiError
 

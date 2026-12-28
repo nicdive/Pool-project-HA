@@ -14,9 +14,10 @@ from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DreamlineConfigEntry
-from .coordinator import DreamlineCoordinator
-from .entity import DreamlineEntity
+from . import PoolConfigEntry
+from .const import CONF_KIND, KIND_DREAMLINE
+from .dreamline_coordinator import DreamlineCoordinator
+from .dreamline_entity import DreamlineEntity
 
 ERROR_LABELS = {
     0: "none",
@@ -90,9 +91,11 @@ SENSORS: tuple[DreamlineSensorDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: DreamlineConfigEntry,
+    entry: PoolConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
+    if entry.data.get(CONF_KIND) != KIND_DREAMLINE:
+        return
     coordinator = entry.runtime_data
     entities: list[SensorEntity] = [
         DreamlineSensor(coordinator, entry.entry_id, description) for description in SENSORS

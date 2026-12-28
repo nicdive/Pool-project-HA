@@ -16,17 +16,20 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from . import DreamlineConfigEntry
-from .coordinator import DreamlineCoordinator
-from .entity import DreamlineEntity
-from .helpers import command_or_raise
+from . import PoolConfigEntry
+from .const import CONF_KIND, KIND_DREAMLINE
+from .dreamline_coordinator import DreamlineCoordinator
+from .dreamline_entity import DreamlineEntity
+from .dreamline_helpers import command_or_raise
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: DreamlineConfigEntry,
+    entry: PoolConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
+    if entry.data.get(CONF_KIND) != KIND_DREAMLINE:
+        return
     async_add_entities([DreamlineClimate(entry.runtime_data, entry.entry_id)])
 
 

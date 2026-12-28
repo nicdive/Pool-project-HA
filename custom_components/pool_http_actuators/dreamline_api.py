@@ -7,7 +7,7 @@ from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
-from .const import DEFAULT_TIMEOUT
+from .const import DREAMLINE_TIMEOUT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ class DreamlineApi:
         self._host = host.strip()
         self._port = port
         self._token = api_token.strip()
-        self._timeout = ClientTimeout(total=DEFAULT_TIMEOUT)
+        self._timeout = ClientTimeout(total=DREAMLINE_TIMEOUT)
 
     @property
     def base_url(self) -> str:

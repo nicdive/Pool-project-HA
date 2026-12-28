@@ -9,7 +9,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import DreamlineApi, DreamlineApiError
+from .dreamline_api import DreamlineApi, DreamlineApiError
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
